@@ -4,7 +4,25 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
 
-**Status:** planning; no application code yet. Plan draft v3, 2026-12-03 (weights released; aligned with NASA's cancer benchmarks). A research platform, not a clinical tool.
+**Status (2026-12-03):** Model acquisition implemented and passed on GitHub Actions [run #2](https://github.com/noisyloop/OpenBiology/actions/runs/47166849989). Core file hashes matched the upstream manifest. Automated bundle verification merged in PR #5; native CPU inference smoke test added in PR #6 and awaiting execution. Research backend and dashboard remain planned.
+
+## Quick start: model acquisition and inference
+
+Python 3.11 is recommended. From the repository root:
+
+```bash
+python -m pip install huggingface_hub==0.36.0
+python scripts/download_model.py --destination models/bridgerna --download
+python -m pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc15a263bcd1b4eed066ee67c4#subdirectory=BridgeRNA"
+python scripts/smoke_inference.py --bundle models/bridgerna
+```
+
+The smoke test uses synthetic inputs, not biological validation. Full-length CPU inference may be slow or exceed available memory. The manifest digest is pinned from the successful upstream download, not an independent signature.
+
+### Model hosting
+
+The intended GitHub distribution is a versioned Release asset containing the unchanged upstream core model files, license, notices and provenance, rather than a regular Git blob (model.pt exceeds 100 MB). No release asset has been published yet. NASA's public source documents Apache-2.0 for weights and code; the downloaded manifest retains staging/approval notes, so optional annotation and Hallmark assets are excluded from planned redistribution until their terms are clarified. The complete verified upstream bundle remains obtainable through the downloader.
+
 
 ## Using NASA's BridgeRNA code
 
