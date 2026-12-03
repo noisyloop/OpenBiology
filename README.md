@@ -293,3 +293,7 @@ python scripts/download_cohort.py --inventory reports/paad-inventory --approved 
 ```
 
 The byte limit is an example, not automatic approval. Downloads use UUID filenames, verify advertised size and MD5, and record SHA-256 in an incremental JSONL ledger. No mutation labels are assigned. Actual payload retrieval and sample/aliquot curation remain pending. No new dependencies.
+
+### Technical pilot in GitHub Actions
+
+Run **Public cohort pilot** with download unchecked to retrieve a fresh inventory and produce a selection report. It proposes the first deterministic pair of STAR - Counts expression and masked mutation files with matching single sample identifiers. Inspect the report before enabling download. With download checked, the workflow refreshes the inventory and authorizes one automatically selected pair up to 20 MB; exact UUID approval remains available through the local downloader. The pair is for technical format and integrity testing only, not proof of aliquot equivalence or mutation status. No biological labels or performance metrics are produced. Live pilot validation pending.
