@@ -10,7 +10,7 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 [Download original NASA BridgeRNA core weights (168.88 MB compressed)](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz) · [SHA-256 checksum](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz.sha256) · [Release notes](https://github.com/noisyloop/OpenBiology/releases/tag/bridgerna-r7hnr92k-core-v1)
 
-Checkpoint r7hnr92k, 45,593,601 parameters, Apache-2.0. The prerelease includes unchanged core files and original attribution. Optional annotation and Hallmark resources are excluded. The included original manifest describes the full upstream bundle; the current full-bundle verifier cannot validate this subset. Dedicated GitHub archive acquisition and subset verification are next.
+Checkpoint r7hnr92k, 45,593,601 parameters, Apache-2.0. The prerelease includes unchanged core files and original attribution. Optional annotation and Hallmark resources are excluded. The included original manifest describes the full upstream bundle; the current full-bundle verifier cannot validate this subset. Dedicated GitHub archive acquisition and subset verification are implemented; GitHub-only inference validation is pending.
 
 ### Reproduce the successful full-bundle smoke test
 
@@ -22,6 +22,16 @@ python -m pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f0
 python scripts/download_model.py --destination models/bridgerna --download
 python scripts/smoke_inference.py --bundle models/bridgerna
 ```
+
+### GitHub-only model installation (validation pending)
+
+```bash
+python scripts/download_model.py --source github --destination models/bridgerna-core --download
+python -m pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc15a263bcd1b4eed066ee67c4#subdirectory=BridgeRNA"
+python scripts/smoke_inference.py --core --bundle models/bridgerna-core
+```
+
+Use a new destination. The installer accepts only expected regular archive files and checks each against the pinned upstream manifest. No Hugging Face account or download is required for this path. Run **BridgeRNA GitHub-only inference** in Actions to validate.
 
 ## Using NASA's BridgeRNA code
 
@@ -192,5 +202,5 @@ No mandatory API keys, accounts, subscriptions or paid AI services. FastAPI is a
 - Acquisition: [successful run](https://github.com/noisyloop/OpenBiology/actions/runs/47166849989).
 - Integrity: PR #5 merged; [full verification passed](https://github.com/noisyloop/OpenBiology/actions/runs/47167367304).
 - Native inference: PR #6 merged; [CPU smoke test passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169666084), producing a finite 1 × 512 embedding from 15,165 synthetic inputs. This is technical validation, not biological accuracy validation.
-- Hosting: PR #7 merged; [publishing passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169686961). Core archive omits optional resources and needs subset verification support.
+- Hosting: PR #7 merged; [publishing passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169686961). Core archive omits optional resources; subset verification implemented, execution pending.
 - Next: local backend, public connectors, disease evidence, dashboard, expression analysis, drug-target hypotheses and validation.
