@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       download:
-        description: Authorize one matched expression and mutation file pair (up to 20 MB)
+        description: Authorize one tumor-sample-linked expression and mutation file pair (up to 20 MB)
         type: boolean
         default: false
 permissions:
@@ -19,8 +19,15 @@ jobs:
           python-version: '3.11'
       - run: python scripts/acquire_cohort.py --download --output reports/inventory
       - run: python scripts/plan_cohort.py --inventory reports/inventory --output reports/selection
+      - if: always()
+        run: |
+          if [ -f reports/selection/linkage-summary.json ]; then
+            { echo '### Tumor-sample linkage (metadata only; no mutation labels)'; echo '```json'; cat reports/selection/linkage-summary.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - if: inputs.download
         run: python scripts/download_cohort.py --inventory reports/inventory --approved reports/selection/pilot.json --max-bytes 20000000 --output reports/pilot --download
+      - if: inputs.download
+        run: python scripts/inspect_payload.py --inventory reports/inventory --downloads reports/pilot --output reports/pilot-format.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

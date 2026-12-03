@@ -32,7 +32,7 @@ Use AI to retrieve evidence, identify knowledge gaps, propose testable hypothese
 ## Current priority and handoff
 As of 2026-12-03, GitHub-hosted BridgeRNA core weights, CPU smoke inference, public evidence retrieval and GDC metadata inventory have passed their respective workflows. The local workspace and biological benchmark framework exist; real biological performance has not been established.
 
-The immediate blocker is the failed Public cohort pilot workflow after the first pairing fix (PR #18). Inspect the latest failed run and its artifacts before proposing another fix. Do not assume the failure cause. Validate small public payload downloads and checksums, inspect actual formats, establish sample/aliquot matching and independent KRAS labels, then prepare a curated TCGA-PAAD cohort and run the benchmark against raw expression and dummy baselines. Obtain human approval before scaling downloads or interpreting results.
+The pilot failures (runs 47179092038, 47179432440, both before PR #18) were diagnosed: GDC masked somatic mutation files list the tumor and matched normal samples, so the one-sample filter discarded all of them. The tumor-sample linkage fix, payload format inspection and NASA-vocabulary alignment were validated locally on one public pair (see README, "Technical pilot"). Next: rerun the pilot workflow; get human approval before scaling downloads; curate independent KRAS labels with coverage and histology review; run the benchmark against raw-expression and dummy baselines. NASA's canonical genes are symbols; seven GENCODE v36 genes are zero-filled by the Ensembl route, which needs a human protocol decision.
 
 Workflow: https://github.com/noisyloop/OpenBiology/actions/workflows/cohort-pilot.yml
 
