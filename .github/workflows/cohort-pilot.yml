@@ -1,0 +1,28 @@
+name: Public cohort pilot
+on:
+  workflow_dispatch:
+    inputs:
+      download:
+        description: Authorize one matched expression and mutation file pair (up to 20 MB)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/acquire_cohort.py --download --output reports/inventory
+      - run: python scripts/plan_cohort.py --inventory reports/inventory --output reports/selection
+      - if: inputs.download
+        run: python scripts/download_cohort.py --inventory reports/inventory --approved reports/selection/pilot.json --max-bytes 20000000 --output reports/pilot --download
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cohort-pilot
+          path: reports/
