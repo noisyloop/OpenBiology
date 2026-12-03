@@ -259,3 +259,17 @@ python scripts/biological_benchmark.py --expression data/expression.npz --manife
 ```
 
 NPZ keys: expression (samples x 15165), sample_ids (Unicode strings), gene_ids (Unicode strings in canonical bundle order). Use the verified GitHub core bundle. No patient identifiers or private data should be committed. This is a local evaluation, not a clinical classifier.
+
+
+## TCGA-PAAD cohort preparation
+
+Public source candidates: [GDC PanCanAtlas](https://gdc.cancer.gov/about-data/publications/pancanatlas), [GDC MAF limitations](https://docs.gdc.cancer.gov/Data/File_Formats/MAF_Format/), [cBioPortal TCGA GDC PAAD](https://www.cbioportal.org/study/summary?id=paad_tcga_gdc). Acquire expression and independent mutation evidence from a consistent documented release; do not mix releases without reconciliation. Open-access MAF absence alone does not establish wild type. Review coverage and histology, exclude unknowns, and lock donor-separated splits before evaluation. The public study includes heterogeneous pancreatic tumors; PDAC histology must be reviewed.
+
+The local preparer accepts a curated linear TPM TSV (gene_id followed by TCGA primary tumor sample barcode columns) and CSV with sample_id, mutation_status (mutant/wild_type/unknown), coverage_reviewed, histology_reviewed, label_source, split. Both review flags must be yes to include a sample. It strips numeric Ensembl versions, rejects duplicate genes, checks canonical coverage (default 95%, provisional engineering threshold), applies log1p and records missing genes, input hashes and exclusions.
+
+```bash
+python scripts/prepare_cohort.py --tpm data/tpm.tsv --labels data/labels.csv --output data/paad
+python scripts/biological_benchmark.py --expression data/paad/expression.npz --manifest data/paad/samples.csv --output reports/paad.json
+```
+
+This is a preparation contract, not an automated dataset downloader or a curated cohort. Source acquisition, independent coverage evidence, histology review, pretraining overlap review and end-to-end execution remain pending. No new mandatory dependencies.
