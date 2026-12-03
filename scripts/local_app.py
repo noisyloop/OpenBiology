@@ -83,3 +83,76 @@ def embed(data: Expression):
 @app.get("/", response_class=HTMLResponse)
 def home():
     return (Path(__file__).parent / "dashboard.html").read_text(encoding="utf-8")
+
+
+from discovery import Discovery
+from workspace import Workspace
+
+
+def workspace():
+    return Workspace(os.environ.get("OPENBIO_WORKSPACE", "data/workspace.sqlite"))
+
+
+class ResearchQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    disease_id: str = Field(pattern=r"^(MONDO|EFO|Orphanet)_[0-9]+$", max_length=40)
+
+
+class Review(BaseModel):
+    gene: str = Field(min_length=1, max_length=80)
+    decision: Literal["investigate", "defer", "reject"]
+    notes: str = Field(default="", max_length=10000)
+
+
+@app.get("/research")
+def research_list():
+    return workspace().list()
+
+
+@app.post("/research")
+def research_create(data: ResearchQuestion):
+    try:
+        evidence = Discovery().disease_targets(data.disease_id)
+        if not evidence["data"]["data"]["disease"]:
+            raise HTTPException(404, "Disease identifier not found")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(502, "Disease source unavailable or invalid response") from exc
+    return workspace().create(data.question, evidence)
+
+
+@app.get("/research/{sid}")
+def research_get(sid: str):
+    try:
+        return workspace().get(sid)
+    except KeyError as exc:
+        raise HTTPException(404, "Session not found") from exc
+
+
+@app.post("/research/{sid}/review")
+def research_review(sid: str, data: Review):
+    try:
+        return workspace().review(sid, data.gene, data.decision, data.notes)
+    except KeyError as exc:
+        raise HTTPException(404, "Session not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/research/{sid}/gene/{gene}")
+def research_gene(sid: str, gene: str):
+    session = research_get(sid)
+    disease = session["evidence"]["data"]["data"]["disease"]
+    if gene not in [r["target"]["approvedSymbol"] for r in disease["associatedTargets"]["rows"]]:
+        raise HTTPException(404, "Candidate not found")
+    client = Discovery()
+    result = {}
+    for name, call in {
+        "gene": lambda: client.gene(gene),
+        "protein": lambda: client.protein(gene),
+        "literature": lambda: client.literature('TITLE_ABS:"' + disease["name"].replace('"', '') + '" AND TITLE_ABS:"' + gene.replace('"', '') + '"'),
+    }.items():
+        try:
+            result[name] = call()
+        except (OSError, ValueError, KeyError, TypeError):
+            result[name] = {"error": "Source unavailable or invalid response"}
+    return result
