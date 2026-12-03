@@ -23,14 +23,14 @@ def main():
     rows=plan(args.inventory)
     args.output.mkdir(parents=True,exist_ok=True)
     (args.output/"selection-report.json").write_text(json.dumps(rows,indent=2))
-    expression=[r for r in rows if r["kind"]=="expression" and r["workflow"]=="STAR - Counts" and len(r["samples"])==1]
-    mutation=[r for r in rows if r["kind"]=="mutation" and len(r["samples"])==1]
-    pairs=[(e,m) for e in expression for m in mutation if e["samples"]==m["samples"]]
+    expression=[r for r in rows if r["kind"]=="expression" and r["workflow"]=="STAR - Counts"]
+    mutation=[r for r in rows if r["kind"]=="mutation"]
+    pairs=[(e,m) for e in expression for m in mutation if e["bytes"]+m["bytes"]<=20_000_000]
     if not pairs:
-        raise ValueError("No unambiguous pilot pair; inspect selection report")
-    e,m=pairs[0]
+        raise ValueError("No eligible technical files within 20 MB; inspect selection report")
+    e,m=min(pairs,key=lambda pair:(sum(r["bytes"] for r in pair),pair[0]["file_id"],pair[1]["file_id"]))
     (args.output/"pilot.json").write_text(json.dumps([e["file_id"],m["file_id"]]))
-    print(json.dumps({"pilot":[e,m],"total_bytes":e["bytes"]+m["bytes"],"scope":"technical pilot only"},indent=2))
+    print(json.dumps({"pilot":[e,m],"total_bytes":e["bytes"]+m["bytes"],"scope":"independent file integrity pilot only; not biologically matched"},indent=2))
 
 
 if __name__=="__main__":
