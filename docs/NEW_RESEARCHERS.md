@@ -130,6 +130,8 @@ Look up any gene: [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene), [Ensembl](http
 
 ## 6. Researching other diseases
 
+See the [cross-disease research roadmap](DISEASE_RESEARCH.md) for psychiatric, hematology, laboratory-data and other research tracks, with proposed benchmarks and access safeguards.
+
 The same workflow applies: define the question, find independent labels, find public expression data, compare against baselines, and record limitations.
 
 | Need | Resources |
