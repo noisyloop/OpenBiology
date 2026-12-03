@@ -273,3 +273,13 @@ python scripts/biological_benchmark.py --expression data/paad/expression.npz --m
 ```
 
 This is a preparation contract, not an automated dataset downloader or a curated cohort. Source acquisition, independent coverage evidence, histology review, pretraining overlap review and end-to-end execution remain pending. No new mandatory dependencies.
+
+## Public cohort acquisition — inventory stage
+
+Run **Public biological cohort inventory** in Actions, or locally run:
+
+```bash
+python scripts/acquire_cohort.py --download --output reports/paad-inventory
+```
+
+Queries the [NCI GDC files API](https://api.gdc.cancer.gov/files) for open TCGA-PAAD expression and masked somatic mutation files. Saves original JSON responses, source URLs, SHA-256 hashes, file counts and total advertised bytes. This stage downloads metadata only, not expression matrices or mutation payloads. Review workflow versions, sample/aliquot mappings, file sizes and access before downloading payloads. No mutation labels are inferred. cBioPortal's GDC expression transformation maps Ensembl to Entrez and drops unmapped genes ([upstream documentation](https://github.com/cBioPortal/datahub/blob/master/crdc/gdc/read_tcga_gdc/README.md)); direct GDC expression is preferred for preserving canonical Ensembl identifiers. Live inventory validation pending. [PR #15 automated tests passed](https://github.com/noisyloop/OpenBiology/actions/runs/47177022224).
