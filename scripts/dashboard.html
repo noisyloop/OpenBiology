@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenBiology</title>
+<style>body{font:16px system-ui;max-width:800px;margin:48px auto;padding:0 20px;color:#18332e;background:#f5f8f6}section{background:white;border:1px solid #d5e1dc;border-radius:12px;padding:24px;margin:20px 0}button{background:#176b58;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#45645b}</style>
+<h1>OpenBiology</h1><p>Local molecular research · NASA BridgeRNA</p>
+<section><h2>Model status</h2><pre id="status">Checking…</pre><button id="refresh">Refresh status</button></section>
+<section><h2>Expression embedding</h2><p>Upload a JSON array of exactly 15,165 nonnegative log1p(TPM) values in NASA canonical gene order. This prototype does not align gene identifiers.</p><input id="file" type="file" accept=".json,application/json"><p><button id="run">Generate embedding</button></p><pre id="result"></pre></section>
+<small>Research use only. Not a clinical diagnostic tool. No external account required.</small>
+<script>
+const el=id=>document.getElementById(id);
+async function refresh(){try{el('status').textContent=JSON.stringify(await (await fetch('/health')).json(),null,2)}catch(e){el('status').textContent=String(e)}}
+el('refresh').onclick=refresh;refresh();
+el('run').onclick=async()=>{const button=el('run');button.disabled=true;try{const file=el('file').files[0];if(!file)throw Error('Choose an expression JSON file');const values=JSON.parse(await file.text());el('result').textContent='Running local inference…';const r=await fetch('/embed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({log1p_tpm:values})});const data=await r.json();el('result').textContent=JSON.stringify(data,null,2);await refresh()}catch(e){el('result').textContent=String(e)}finally{button.disabled=false}};
+</script></html>
