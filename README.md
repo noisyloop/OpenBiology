@@ -1,5 +1,7 @@
 # OpenBio Discovery
 
+**Developer and AI agent handoff:** [AGENTS.md](AGENTS.md)
+
 An open-source, local-first research platform for exploring diseases, genes, drugs and gene-expression data, built around NASA's open-weight **BridgeRNA** foundation model and public scientific databases.
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
