@@ -72,6 +72,8 @@ Visual libraries: Plotly (heatmaps, plots), Cytoscape.js (disease-gene-drug grap
 Each milestone ends with working, tested code. Times assume part-time work.
 
 ### M0: Skeleton and guardrails (first session)
+> Network note (2026-12-03): from the cloud dev container, huggingface.co and all 15 API hosts are blocked; only GitHub is reachable. Until that changes, M0 builds the offline parts (skeleton, allowlist client with mocked transport, provenance models, NASA package + preprocessing audit, randomly initialised test model). Live source clients and the real-weight download run on a local machine or after an allowlist change.
+
 - Python project (`pyproject.toml`, pinned lockfile via `uv`), FastAPI app with `/health`, `/sources`.
 - Allowlisted HTTP client + SQLite cache + rate limiter, with tests showing that a non-allowlisted host is refused.
 - `Provenance` / `Evidence` models.
