@@ -18,25 +18,7 @@ Retain upstream authorship, license and notices when redistributing the model.
 
 ## How OpenBiology works
 
-```mermaid
-flowchart TD
-    H["Human researcher: define question"] --> D["Discovery workspace"]
-    S["Public evidence: Ensembl, UniProt, Open Targets, Europe PMC"] --> D
-    G["Public expression datasets: TCGA / GDC"] --> Q["Quality review and canonical gene mapping"]
-    Q --> B["BridgeRNA: 512-dimensional embeddings"]
-    B --> T["Biological benchmarks — in development"]
-    D --> W["Local SQLite evidence and research notes"]
-    T --> W
-    W --> R["Human review: investigate, defer, reject"]
-    R --> H
-    R -.-> F["Future: candidate hypotheses and drug repurposing"]
-    classDef human fill:#d9f5e8,stroke:#168675,color:#123b35
-    classDef data fill:#e4f1ff,stroke:#3478b8,color:#102b46
-    classDef pending fill:#fff3dc,stroke:#b7791f,color:#563b13
-    class H,R human
-    class S,G,B,D,W,Q data
-    class T,F pending
-```
+![OpenBiology architecture: public evidence and expression data feed human-reviewed research](docs/assets/openbiology-flow.svg)
 
 *Conceptual architecture, not a claim of completed biological validation. Human review controls research decisions; evidence retrieval does not require BridgeRNA. The GDC inventory passed, but the technical payload pilot remains unresolved. Original diagram uses no NASA logos or insignia.*
 
