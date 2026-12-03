@@ -6,6 +6,16 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 **Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. GitHub-only inference passed. Initial local backend and dashboard implemented; application tests pending.
 
+## Original NASA research and attribution
+
+OpenBiology is an independent research application, not an official NASA product. The pretrained BridgeRNA model and its native inference implementation originate from NASA.
+
+- [NASA AI4LS — original repository](https://github.com/nasa/AI4LS)
+- [BridgeRNA — pinned upstream source](https://github.com/nasa/AI4LS/tree/3158f09ff0a47bbc15a263bcd1b4eed066ee67c4/BridgeRNA)
+- [Original NASA model distribution](https://huggingface.co/nasa-compbio/NASA-BridgeRNA-Foundation-Model)
+
+Retain upstream authorship, license and notices when redistributing the model.
+
 ## Download the model
 
 [Download original NASA BridgeRNA core weights (168.88 MB compressed)](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz) · [SHA-256 checksum](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz.sha256) · [Release notes](https://github.com/noisyloop/OpenBiology/releases/tag/bridgerna-r7hnr92k-core-v1)
@@ -230,10 +240,22 @@ Four anonymous public connectors: Ensembl human gene lookup, UniProt reviewed hu
 python scripts/benchmarks.py --output reports/discovery.json
 ```
 
-Or run **Scientific discovery benchmarks** in GitHub Actions and download the discovery-evidence artifact. Cases are defined in benchmarks/cases.json. The disease target expectation is evaluated after retrieval, while gene and literature queries are explicitly targeted. Failed checks remain in the report. Human review is required and initially marked pending. Live endpoint compatibility and the initial disease identifier are awaiting validation. No dashboard integration or BridgeRNA expression benchmark yet.
+Or run **Scientific discovery benchmarks** in GitHub Actions and download the discovery-evidence artifact. Cases are defined in benchmarks/cases.json. The disease target expectation is evaluated after retrieval, while gene and literature queries are explicitly targeted. Failed checks remain in the report. Human review is required and initially marked pending. Live retrieval passed after the disease identifier correction; dashboard integration is implemented. Biological expression validation remains pending.
 
-Benchmark run 47174555141: Ensembl, UniProt and Europe PMC passed; Open Targets returned null for EFO_0002618. Corrected PDAC identifier to MONDO_0005184 ([official profile](https://platform.opentargets.org/disease/MONDO_0005184)); rerun pending. Per-check diagnostics now appear in Actions logs.
+Benchmark run 47174555141: Ensembl, UniProt and Europe PMC passed; Open Targets returned null for EFO_0002618. Corrected PDAC identifier to MONDO_0005184 ([official profile](https://platform.opentargets.org/disease/MONDO_0005184)); rerun passed. Per-check diagnostics now appear in Actions logs.
 
 ## Local scientific research workspace
 
-The corrected PDAC retrieval benchmark passed in [run 47175458481](https://github.com/noisyloop/OpenBiology/actions/runs/47175458481). Start the existing local application and use Scientific discovery to enter a question and a disease ontology ID, retrieve up to 25 associated targets, inspect Ensembl/UniProt/Europe PMC evidence, and record investigate/defer/reject decisions and notes. Sessions retain the original disease response; reviews are append-only in data/workspace.sqlite (override with OPENBIO_WORKSPACE). Candidate detail responses use the existing expiring cache, not permanent session snapshots. The question is stored, not interpreted by AI. Association scores are not causal probabilities. Keep the server on localhost; no authentication or multi-user support. No new dependencies. Workspace tests and browser validation pending.
+The corrected PDAC retrieval benchmark passed in [run 47175458481](https://github.com/noisyloop/OpenBiology/actions/runs/47175458481). Start the existing local application and use Scientific discovery to enter a question and a disease ontology ID, retrieve up to 25 associated targets, inspect Ensembl/UniProt/Europe PMC evidence, and record investigate/defer/reject decisions and notes. Sessions retain the original disease response; reviews are append-only in data/workspace.sqlite (override with OPENBIO_WORKSPACE). Candidate detail responses use the existing expiring cache, not permanent session snapshots. The question is stored, not interpreted by AI. Association scores are not causal probabilities. Keep the server on localhost; no authentication or multi-user support. No new dependencies. [Workspace automated tests passed](https://github.com/noisyloop/OpenBiology/actions/runs/47176130861); browser validation pending.
+
+
+## Biological expression benchmark protocol
+
+The first reusable evaluator compares frozen BridgeRNA embeddings against a raw-expression baseline and majority-class baseline on an independently labeled binary phenotype. Supply canonical human log1p(TPM) expression and a separate sample manifest with sample_id, group_id, label, split (train/test). Groups must not overlap between train and test. Use independent donor labels, not labels inferred from expression. The first proposed real dataset is TCGA-PAAD with independently measured KRAS mutation labels; acquisition, cohort curation, mapping and class balance review are pending. The evaluator reports balanced accuracy and sample counts; no biological success threshold is assumed. Human review remains pending. Synthetic tests verify mechanics only.
+
+```bash
+python -m pip install scikit-learn==1.6.1
+python scripts/biological_benchmark.py --expression data/expression.npz --manifest data/samples.csv --output reports/biology.json
+```
+
+NPZ keys: expression (samples x 15165), sample_ids (Unicode strings), gene_ids (Unicode strings in canonical bundle order). Use the verified GitHub core bundle. No patient identifiers or private data should be committed. This is a local evaluation, not a clinical classifier.
