@@ -8,8 +8,9 @@ from download_model import verify_bundle
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", required=True, type=Path)
+    parser.add_argument('--core', action='store_true')
     args = parser.parse_args()
-    verify_bundle(args.bundle)
+    verify_bundle(args.bundle, core=args.core)
     import numpy as np
     import torch
     from bridgerna import from_pretrained, extract_embeddings
