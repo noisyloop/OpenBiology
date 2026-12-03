@@ -27,7 +27,13 @@ def run_case(client, case):
             checks.append({"name": name, "passed": passed})
         except (KeyError, TypeError, ValueError) as exc:
             checks.append({"name": name, "passed": False, "error": str(exc)})
-    check("disease", lambda d: set(case["expected_targets"]).issubset({
+    if "disease" in evidence and evidence["disease"]["data"].get("data", {}).get("disease") is None:
+        checks.append({"name": "disease", "passed": False, "error": "Unknown Open Targets disease ID: " + case["disease_id"]})
+        disease_missing = True
+    else:
+        disease_missing = False
+    if not disease_missing:
+        check("disease", lambda d: set(case["expected_targets"]).issubset({
         r["target"]["approvedSymbol"] for r in d["data"]["disease"]["associatedTargets"]["rows"]}))
     check("gene", lambda d: d["display_name"] == case["gene"] and d["species"] == "homo_sapiens")
     check("protein", lambda d: any(
@@ -48,7 +54,7 @@ def main():
     results = [run_case(client, case) for case in json.loads(args.cases.read_text())]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, indent=2))
-    print(json.dumps([{"id": r["id"], "passed": r["passed"]} for r in results]))
+    print(json.dumps([{"id": r["id"], "passed": r["passed"], "checks": r["checks"]} for r in results]))
     raise SystemExit(0 if results and all(r["passed"] for r in results) else 1)
 
 
