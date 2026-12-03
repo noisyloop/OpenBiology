@@ -1,0 +1,13 @@
+[
+  {
+    "id": "PDAC-KRAS-001",
+    "disease_id": "EFO_0002618",
+    "gene": "KRAS",
+    "literature_query": "TITLE_ABS:\"pancreatic cancer\" AND TITLE_ABS:KRAS",
+    "expected_targets": [
+      "KRAS"
+    ],
+    "reference": "TCGA integrated genomic characterization of pancreatic ductal adenocarcinoma, 2017",
+    "human_review_required": true
+  }
+]
