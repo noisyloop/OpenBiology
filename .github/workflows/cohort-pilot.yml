@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       download:
-        description: Authorize one matched expression and mutation file pair (up to 20 MB)
+        description: Authorize one expression and one mutation file (not biologically matched) (up to 20 MB)
         type: boolean
         default: false
 permissions:
