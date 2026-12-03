@@ -1,7 +1,7 @@
 [
   {
     "id": "PDAC-KRAS-001",
-    "disease_id": "EFO_0002618",
+    "disease_id": "MONDO_0005184",
     "gene": "KRAS",
     "literature_query": "TITLE_ABS:\"pancreatic cancer\" AND TITLE_ABS:KRAS",
     "expected_targets": [
