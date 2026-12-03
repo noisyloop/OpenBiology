@@ -231,3 +231,5 @@ python scripts/benchmarks.py --output reports/discovery.json
 ```
 
 Or run **Scientific discovery benchmarks** in GitHub Actions and download the discovery-evidence artifact. Cases are defined in benchmarks/cases.json. The disease target expectation is evaluated after retrieval, while gene and literature queries are explicitly targeted. Failed checks remain in the report. Human review is required and initially marked pending. Live endpoint compatibility and the initial disease identifier are awaiting validation. No dashboard integration or BridgeRNA expression benchmark yet.
+
+Benchmark run 47174555141: Ensembl, UniProt and Europe PMC passed; Open Targets returned null for EFO_0002618. Corrected PDAC identifier to MONDO_0005184 ([official profile](https://platform.opentargets.org/disease/MONDO_0005184)); rerun pending. Per-check diagnostics now appear in Actions logs.
