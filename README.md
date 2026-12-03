@@ -1,2 +1,168 @@
-# OpenBiology
-NASA + biomedical research platform designed to assist scientific research 
+# OpenBio Discovery
+
+An open-source, local-first research platform for exploring diseases, genes, drugs and gene-expression data, built around NASA's open-weight **BridgeRNA** foundation model and public scientific databases.
+
+> **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
+
+**Status:** planning; no application code yet. Plan draft v3, 2026-12-03 (weights released; aligned with NASA's cancer benchmarks). A research platform, not a clinical tool.
+
+## Using NASA's BridgeRNA code
+
+We don't copy or rewrite BridgeRNA. We install NASA's package straight from their GitHub repository, pinned to an exact commit:
+
+```bash
+pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc15a263bcd1b4eed066ee67c4#subdirectory=BridgeRNA"
+```
+
+- Pinning a commit means NASA's updates never change our results silently; we upgrade on purpose.
+- The model weights aren't in that GitHub repository. They come from Hugging Face (`nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c…`), downloaded only when the user asks, and hash-checked before use.
+- NASA's code covers the model only. Everything else here (database connectors, disease search, repurposing workflows, dashboard) is this project's own work.
+
+## 1. Verified facts (checked 2026-12-03)
+
+| Item | Finding | Consequence |
+| --- | --- | --- |
+| BridgeRNA source | Public on `nasa/AI4LS` `main` (identical BridgeRNA code to branch `bridgerna-release`), package `nasa-bridgerna` 0.1.0.dev0, Apache-2.0 | Pin a git commit |
+| Pretrained weights | **Released** on HF `nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c4fa6dd32ec3eead159a4f7c7a62cb7be1`, checkpoint `r7hnr92k`. Files: `model.pt` (state dict only), `config.json`, `canonical_genes.csv`, `preprocessing.json`, ortholog/exon-length tables, optional `frozen_gtex_hallmark_probe.npz`, `manifest.json` (hashes). Apache-2.0 (per model card; not yet fetched from the dev container, which blocks huggingface.co) | Model download + verification move into M0 |
+| ARCHS4 embeddings | NASA also published BridgeRNA sample embeddings of the ARCHS4 reference collection on HF | Enables "find similar public samples" without re-embedding a corpus; verify license and size before download |
+| Integrity gap | NASA's `from_pretrained` downloads only 4 files and does not check `manifest.json` hashes | Our provider downloads at the pinned revision, verifies every file against `manifest.json` and a hash pinned in our config, then loads from the local folder |
+| Loader | `from_pretrained()` accepts an HF repo ID **or** a local folder with `model.pt`, `config.json`, `canonical_genes.csv`, `preprocessing.json`; strict gene-order and config checks; `weights_only=True` | We code against this interface now; the real bundle is a drop-in later |
+| Preprocessing | `prepare_expression()` (counts/TPM/log1p-TPM, human/mouse, Ensembl or symbols) and the 15,165-gene vocabulary ship in the package, no weights needed | Dataset compatibility audits work today |
+| Model I/O | Input: 15,165 genes, natural log1p(TPM), mask token -10. Output: imputed expression and 512-d sample embeddings; optional Hallmark head (50 predicted pathway scores) | These are the only model capabilities we expose |
+| HF repo state | 187 MB, 17 files incl. `model.pt` (182 MB), `hallmark_head.json`, `NOTICE`, `ANNOTATION_RESOURCES.md`. Latest commit `5465cc7` (model-card rename) is newer than the card's pinned `0e5349c…` | Pin `0e5349c…`; confirm `model.pt` hash is identical at both revisions |
+| Disease predictions | Not provided. Requires training a head (`train_prediction_head.py`) with study-disjoint splits | Treated as a later, opt-in research workflow |
+| Public APIs (15) | All are real, anonymous-access services. Not yet reachable from the cloud dev container (network allowlist) | Verify from a local machine or after an allowlist change |
+
+## 2. What NASA's own benchmarks tell us
+
+Read from `BridgeRNA/benchmarks/` (saved reports, 2026-12-03):
+
+| Benchmark | Data | Result that matters for us |
+| --- | --- | --- |
+| Tissue/cancer classification | TCGA, 9,942 patients, 33 cancer types; GTEx v8 | BridgeRNA macro-F1 0.910 on TCGA, **below** PCA (0.938) and raw expression (0.942) in every fold |
+| Cancer survival | TCGA, 32 cancers, linear/MLP Cox heads | Supports frozen embeddings + small heads; pretraining exposure limits generalisation claims |
+| Drug response | Cell-line expression + IC50, held-out cell lines | Template for a drug-sensitivity workflow |
+| Drug discovery | MS, Crohn's, SLE; space conditions (muscle atrophy, bone loss, radiation) with OSDR validation | Integrated-Gradients gene modules vs. differential expression, mapped to ChEMBL 37 targets. Bridge-only genes recurred across studies more often (43.5% vs 11.7%); DE did better on MS and Crohn's. No drug validated |
+| Hallmark retrieval | ARCHS4 embeddings, TCGA profiles | Retrieval of related public samples via predicted Hallmark profiles |
+
+Consequences:
+- **Cancer is the first disease area**, because it is where the model is most tested and where open data is easiest to get: GDC serves TCGA STAR counts (with TPM) anonymously.
+- **Baselines are always shown next to BridgeRNA results** (PCA and raw log1p-TPM, and DE for gene prioritisation). NASA's results show simpler methods can do better.
+- **The repurposing workflow follows NASA's drug-discovery protocol:** Bridge vs DE gene modules, with module sizes, permutation tests and BH correction. Then ChEMBL target mapping, with hub-gene sensitivity reported.
+- **ARCHS4 pretraining exposure is a recorded variable.** TCGA/GTEx/GEO samples may have been seen during pretraining, so results on them show reproducibility, not unseen generalisation.
+- **DisGeNET (used by NASA) now requires registration**, so it is excluded. We use Open Targets associations instead and say so.
+
+## 3. Guiding decisions
+
+1. **Pinned, verified model.** A `ModelProvider` wraps BridgeRNA. States: `not_downloaded` (default; download is an explicit user action showing the size), `verified` (pinned HF revision, all hashes match `manifest.json` and our pinned values), `local_bundle` (user folder, hashes recorded). The UI shows state, revision and hash at all times. Unit tests use a tiny **randomly initialised test model**, clearly named and unreachable from the UI; real-weight tests run behind `pytest -m model`.
+2. **Data layer first.** Most of the platform's value (search, targets, drugs, trials, literature) does not need the model. Build that first.
+3. **Every record carries provenance**: source, URL/query, retrieval time, source version/release when exposed, license, and an `evidence_type` from a fixed vocabulary: `experimental`, `curated_association`, `clinical`, `computational_prediction`, `text_mined`, `hypothesis`.
+4. **Local-first.** One process, SQLite cache on disk, no accounts, no telemetry. Outbound requests only through a single HTTP client that enforces a host allowlist, per-host rate limits, timeouts, size caps and schema validation.
+5. **No LLM in v1.** It avoids prompt-injection risk entirely; retrieved text is displayed, never executed or interpreted as instructions.
+6. **Scope discipline.** Ship a narrow, correct vertical slice before adding breadth.
+
+## 4. Architecture
+
+```
+frontend/  React + TypeScript (Vite)  ──HTTP (localhost only)──┐
+                                                               ▼
+backend/openbio/
+  api/            FastAPI routers (search, disease, drug, trials, literature, datasets, model, export)
+  sources/        one client per public API (pure: request -> validated pydantic model)
+  net/            allowlisted HTTP client, rate limiter, cache (SQLite), response validation
+  normalize/      ID mapping (Ensembl, HGNC symbol, UniProt, ChEMBL, PubChem CID, EFO/MONDO, Reactome)
+  evidence/       Evidence & Provenance models, evidence-type vocabulary
+  model/          ModelProvider around nasa-bridgerna; integrity checks; inference jobs
+  analysis/       stats (SciPy/statsmodels): tests, FDR, CIs; experiment configs
+  reports/        Markdown/HTML report + CSV/JSON export, always including provenance
+config/           allowlist.yaml, rate_limits.yaml, experiment configs
+tests/            unit (recorded fixtures, no network), contract (opt-in live), security
+```
+
+Storage: SQLite for cache and project data. Revisit DuckDB only if expression matrices need SQL analytics; matrices themselves go to Parquet files.
+
+Visual libraries: Plotly (heatmaps, plots), Cytoscape.js (disease-gene-drug graphs), Mol* (AlphaFold/PDB structures).
+
+## 5. Milestones
+
+Each milestone ends with working, tested code. Times assume part-time work.
+
+### M0: Skeleton and guardrails (first session)
+> Network note (2026-12-03): from the cloud dev container, huggingface.co and all 15 API hosts are blocked; only GitHub is reachable. Until that changes, M0 builds the offline parts (skeleton, allowlist client with mocked transport, provenance models, NASA package + preprocessing audit, randomly initialised test model). Live source clients and the real-weight download run on a local machine or after an allowlist change.
+
+- Python project (`pyproject.toml`, pinned lockfile via `uv`), FastAPI app with `/health`, `/sources`.
+- Allowlisted HTTP client + SQLite cache + rate limiter, with tests showing that a non-allowlisted host is refused.
+- `Provenance` / `Evidence` models.
+- Two source clients end-to-end with recorded fixtures: **Ensembl** (gene lookup) and **UniProt** (protein).
+- `nasa-bridgerna` installed (pinned to a commit); `ModelProvider` with explicit download at revision `0e5349c…`, `manifest.json` verification, and a CPU smoke test (embed one sample, NASA's parity check).
+- Dataset compatibility check via the `prepare_expression` audit.
+- CI: ruff, pytest, pip-audit.
+- **Exit:** `pytest` green offline; `openbio gene BRCA1` returns normalised Ensembl+UniProt records with provenance; `openbio model verify` reports matching hashes and produces a 512-d embedding on CPU.
+
+### M1: Data layer, remaining sources
+Order chosen so each step unlocks a feature:
+1. Open Targets (disease-target associations, disease search via EFO/MONDO)
+2. ChEMBL (drugs, mechanisms, activities) + PubChem (compound IDs, properties)
+3. ClinicalTrials.gov v2
+4. Europe PMC + NCBI E-utilities (PubMed, GEO search)
+5. Reactome (pathways) + AlphaFold DB (structure URLs)
+6. openFDA (labels, adverse-event counts; **not** incidence rates)
+7. NASA OSDR + GDC (expression dataset discovery)
+
+Per source: documented endpoints, license/attribution note in `docs/SOURCES.md`, response schema, fixtures, an opt-in live contract test.
+- **Exit:** every source returns validated, provenance-tagged records; live contract tests pass from a local machine.
+
+### M2: Disease research engine (backend)
+- Universal search: disease name -> EFO/MONDO; gene symbol/Ensembl ID; Reactome pathway.
+- Disease profile: associated genes (with Open Targets score and datatype breakdown), proteins, pathways, approved and investigational drugs, trials, literature.
+- Cross-database joins via standard IDs only; unmapped items listed, not guessed.
+- **Exit:** JSON profiles for two TCGA cancers first (e.g. lung adenocarcinoma, breast carcinoma), then one non-cancer disease to prove the engine is disease-agnostic; every item tagged with source + evidence type; CSV/JSON export.
+
+### M3: Dashboard v1 (frontend)
+Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explorer, literature explorer, network graph, export buttons. Provenance and limitations shown inline on every card. Model panel shows revision, hash and device (CPU/CUDA).
+- **Exit:** usable app on `localhost`; Playwright smoke tests.
+
+### M4: Expression datasets and model integration
+- Import paths: **GDC/TCGA open-access STAR gene counts** (first), OSDR processed counts, GEO supplementary matrices (TPM/counts where available), user-supplied CSV. Every import produces an audit (genes matched out of 15,165, zero-filled count, ortholog losses, input type).
+- Heatmaps and differential-expression basics (with FDR) work **without** the model.
+- Model outputs: embeddings, masked imputation, Hallmark scores (labelled "predicted GTEx-standardised rank means", not pathway activity), and nearest-neighbour retrieval against the ARCHS4 embedding set. Revision and hashes recorded in every result.
+- Show human/mouse calibration caveat and the gene-coverage audit next to every model output.
+- **Exit:** one TCGA project (e.g. TCGA-LUAD) and one OSDR mouse study each go from import to embeddings, imputation and similar-sample retrieval, with provenance; `pytest -m model` passes NASA's parity checks.
+
+### M5: Drug repurposing workspace
+- Gene prioritisation as in NASA's drug-discovery benchmark: Bridge Integrated-Gradients module vs matched DE module on identical samples, multiple module sizes, permutation nulls, BH-FDR; report Bridge-only / shared / DE-only partitions.
+- A hypothesis object: drug, disease, mechanism claim. Gathers: targets and activities (ChEMBL), target-disease association (Open Targets), pathway overlap (Reactome), current indications, trials, safety (openFDA), supporting and **contradicting** literature.
+- Evidence is presented as a checklist with types; no composite "efficacy score". Output is a hypothesis report with explicit limitations.
+- Expression-signature reversal (LINCS/CMap) deferred; see section 5.
+- **Exit:** reproducible report for a known repurposing case (e.g. a documented example) that cites all sources.
+
+### M6: Validation and reproducibility
+- Experiment configs (YAML) + run manifests (inputs, source versions, code commit, model hash, seed).
+- Study-disjoint splits, baselines (PCA + logistic regression on log1p-TPM vs. BridgeRNA embeddings), permutation tests, Benjamini-Hochberg FDR, bootstrap CIs.
+- Reproduce NASA's **TCGA pan-cancer classification** end-to-end from GDC open data (Bridge vs PCA vs raw, identical folds, macro-F1). Success = matching their published numbers within fold variance, including the result that the baselines win.
+- Second: a TCGA survival task (one cancer, out-of-fold C-index with bootstrap CI vs a PCA baseline).
+- Docs: README, architecture, API (FastAPI OpenAPI), SECURITY.md, model limitations, attribution/NOTICE.
+
+## 6. Deferred / explicitly out of v1
+
+- **Drug-perturbation signatures (LINCS L1000 / CMap):** large downloads and partially registration-gated. Revisit after M5 with a user decision.
+- **Disease classifiers on embeddings:** possible via `train_prediction_head.py`, but only as a user-run experiment with study-disjoint validation, never a built-in "prediction".
+- **LLM summarisation:** not in v1.
+- **Docker:** optional compose file after M3.
+
+## 7. Security checklist (applies from M0)
+
+- Bind to 127.0.0.1 only; CORS limited to the local frontend origin.
+- Host allowlist in `config/allowlist.yaml`; all other egress refused in code.
+- No secrets in repo; none needed (all sources anonymous). Optional NCBI API key read from env only.
+- Pinned dependencies (lockfile) + `pip-audit` / `npm audit` in CI.
+- Model loading: `torch.load(weights_only=True)` (already NASA's default), SHA-256 recorded and checked against a user-pinned value.
+- Retrieved HTML/text is sanitised before rendering (no `dangerouslySetInnerHTML` with untrusted content).
+- No shell execution or dynamic code from user input or retrieved data.
+- Large downloads (datasets, weights) require an explicit user action and show size first.
+
+## 8. Open decisions
+
+1. Where development runs: cloud container (needs allowlist for `huggingface.co` + its file CDN and the 15 API hosts) or local machine. The checkpoint is ~180 MB (45.6M float32 params).
+2. Which two TCGA cancers to start with (default proposal: LUAD and BRCA, both in NASA's survival config), and which non-cancer disease second (SLE fits, since NASA's benchmark used it).
+3. Whether to include the ARCHS4 embedding set in M4 (check size and license first) or defer it.
