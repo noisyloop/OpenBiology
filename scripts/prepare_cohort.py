@@ -31,6 +31,38 @@ def select_samples(rows):
     return selected, excluded
 
 
+def align_tpm(frame):
+    """Map unversioned Ensembl linear TPM (genes x samples) to NASA canonical log1p(TPM).
+
+    Uses NASA's ortholog-table mapping and prepare_expression. Input genes whose
+    NASA symbol is outside the canonical vocabulary are dropped first and
+    recorded, so collisions among non-vocabulary genes (e.g. SNORA50A in
+    GENCODE v36) do not block alignment. Collisions within the vocabulary and
+    GENCODE PAR_Y copies are rejected.
+    """
+    import pandas as pd
+    from bridgerna.data.preprocessing import prepare_expression, resource, vocabulary
+    if any(str(g).endswith("_PAR_Y") for g in frame.index):
+        raise ValueError("Remove GENCODE PAR_Y rows before alignment")
+    ids = [str(g).strip().split(".")[0] for g in frame.index]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate gene IDs after version removal")
+    # Same mapping table and rule as bridgerna.data.preprocessing (human, ensembl).
+    ortho = pd.read_csv(resource("orthologs_one2one.tsv"), sep="\t")
+    ortho = ortho[ortho["Human homology type"].eq("ortholog_one2one")]
+    pairs = ortho[["Human gene stable ID", "Human gene name"]].dropna().drop_duplicates()
+    mapper = pairs.drop_duplicates("Human gene stable ID").set_index("Human gene stable ID")["Human gene name"].to_dict()
+    genes = vocabulary()
+    canonical = set(genes)
+    keep = [mapper.get(g, g).upper() in canonical for g in ids]
+    dropped = sorted({mapper.get(g, g) for g, k in zip(ids, keep) if not k and g in mapper})
+    restricted = frame.set_axis(ids).loc[[g for g, k in zip(ids, keep) if k]]
+    x, audit = prepare_expression(restricted.T, input_type="tpm", species="human", gene_id_type="ensembl")
+    audit.update(input_rows=len(ids), dropped_non_vocabulary_rows=len(ids) - len(restricted),
+                 dropped_mapped_non_vocabulary_symbols=len(dropped), gene_ids=genes)
+    return x, audit
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--tpm", type=Path, required=True, help="TSV: gene_id then sample barcode columns, linear TPM")
@@ -41,8 +73,12 @@ def main():
     args = p.parse_args()
     import numpy as np
     import pandas as pd
+    from bridgerna.data.preprocessing import vocabulary
     from download_model import verify_bundle
     verify_bundle(args.bundle, core=True)
+    bundle_genes = pd.read_csv(args.bundle / "canonical_genes.csv").gene_symbol.astype(str).tolist()
+    if bundle_genes != vocabulary():
+        raise ValueError("Bundle gene order differs from the installed NASA vocabulary")
     if not 0 < args.min_coverage <= 1:
         raise ValueError("Invalid coverage threshold")
     with args.labels.open() as f:
@@ -52,25 +88,15 @@ def main():
         header = next(csv.reader(f, delimiter="\t"))
     if header[0] != "gene_id" or len(header) != len(set(header)):
         raise ValueError("Expected unique gene_id and sample columns")
-    frame = pd.read_csv(args.tpm, sep="\t", dtype={"gene_id": str})
-    frame["gene_id"] = frame["gene_id"].str.replace(r"\.\d+$", "", regex=True)
-    if frame["gene_id"].duplicated().any():
-        raise ValueError("Duplicate gene IDs after version removal")
-    frame = frame.set_index("gene_id")
-    canonical = pd.read_csv(args.bundle / "canonical_genes.csv", dtype=str)
-    candidates = [c for c in canonical if canonical[c].str.fullmatch(r"ENSG\d+").all()]
-    if len(candidates) != 1:
-        raise ValueError("Cannot uniquely identify canonical Ensembl column")
-    genes = canonical[candidates[0]].tolist()
-    if len(genes) != 15165 or len(set(genes)) != 15165:
-        raise ValueError("Invalid canonical gene list")
-    coverage = sum(g in frame.index for g in genes) / len(genes)
+    frame = pd.read_csv(args.tpm, sep="\t", dtype={"gene_id": str}).set_index("gene_id")
+    missing_samples = [i for i in ids if i not in frame.columns]
+    if missing_samples:
+        raise ValueError("Labelled samples missing from TPM matrix: " + ",".join(missing_samples))
+    x, audit = align_tpm(frame[ids])
+    coverage = audit["matched_canonical_genes"] / len(audit["gene_ids"])
     if coverage < args.min_coverage:
         raise ValueError("Insufficient canonical gene coverage")
-    values = frame[ids].to_numpy(dtype=float)
-    if not np.isfinite(values).all() or (values < 0).any():
-        raise ValueError("Expected finite nonnegative linear TPM")
-    x = np.log1p(frame[ids].reindex(genes, fill_value=0).to_numpy(dtype=float).T).astype(np.float32)
+    genes = audit.pop("gene_ids")
     args.output.mkdir(parents=True, exist_ok=False)
     np.savez_compressed(args.output / "expression.npz", expression=x, sample_ids=np.asarray(ids), gene_ids=np.asarray(genes))
     with (args.output / "samples.csv").open("w") as f:
@@ -80,7 +106,7 @@ def main():
     def digest(path):
         with path.open("rb") as f:
             return hashlib.file_digest(f, "sha256").hexdigest()
-    (args.output / "audit.json").write_text(json.dumps({"tpm_sha256":digest(args.tpm),"labels_sha256":digest(args.labels),"canonical_coverage":coverage,"missing_genes":[g for g in genes if g not in frame.index],"included":len(ids),"excluded":excluded,"human_review":"pending","pretraining_overlap":"unknown"},indent=2))
+    (args.output / "audit.json").write_text(json.dumps({"tpm_sha256":digest(args.tpm),"labels_sha256":digest(args.labels),"canonical_coverage":coverage,"gene_identifier":"NASA canonical gene_symbol order","nasa_preprocessing_audit":audit,"included":len(ids),"excluded":excluded,"human_review":"pending","pretraining_overlap":"unknown"},indent=2))
 
 
 if __name__ == "__main__":

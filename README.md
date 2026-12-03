@@ -6,7 +6,7 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
 
-**Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. GitHub-only inference passed. Initial local backend and dashboard implemented; application tests pending.
+**Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. GitHub-only inference passed. Initial local backend and dashboard implemented; application tests pending. Cohort pilot failure diagnosed (mutation files list tumor and matched normal samples); tumor-sample linkage, payload format inspection and NASA-vocabulary alignment are implemented and were validated locally on one public pair; the GitHub Actions rerun and the biological benchmark are pending.
 
 ## Original NASA research and attribution
 
@@ -22,7 +22,7 @@ Retain upstream authorship, license and notices when redistributing the model.
 
 ![OpenBiology architecture: public evidence and expression data feed human-reviewed research](docs/assets/openbiology-flow.svg)
 
-*Conceptual architecture, not a claim of completed biological validation. Human review controls research decisions; evidence retrieval does not require BridgeRNA. The GDC inventory passed, but the technical payload pilot remains unresolved. Original diagram uses no NASA logos or insignia.*
+*Conceptual architecture, not a claim of completed biological validation. Human review controls research decisions; evidence retrieval does not require BridgeRNA. The GDC inventory passed; the technical payload pilot fix awaits a GitHub Actions rerun. Original diagram uses no NASA logos or insignia.*
 
 ## Download the model
 
@@ -280,7 +280,7 @@ python scripts/prepare_cohort.py --tpm data/tpm.tsv --labels data/labels.csv --o
 python scripts/biological_benchmark.py --expression data/paad/expression.npz --manifest data/paad/samples.csv --output reports/paad.json
 ```
 
-This is a preparation contract, not an automated dataset downloader or a curated cohort. Source acquisition, independent coverage evidence, histology review, pretraining overlap review and end-to-end execution remain pending. No new mandatory dependencies.
+Gene identifiers: NASA's bundle `canonical_genes.csv` is keyed by `gene_symbol` (columns `token_id,gene_symbol` at the pinned commit), not Ensembl. The preparer previously searched for an Ensembl column and would have failed on the real bundle; it now maps unversioned Ensembl IDs with NASA's own ortholog table and `prepare_expression` (TPM denominator preserved, log1p applied by NASA code). Input genes whose NASA symbol is outside the 15,165-gene vocabulary are dropped first and counted in the audit, because GENCODE v36 contains a non-vocabulary collision (two IDs → SNORA50A) that NASA's function otherwise rejects. GENCODE `_PAR_Y` rows must be removed beforehand. Output `gene_ids` follow NASA's `gene_symbol` order, which `biological_benchmark.py` accepts. This is a preparation contract, not an automated dataset downloader or a curated cohort. Source acquisition, independent coverage evidence, histology review, pretraining overlap review and end-to-end execution remain pending. No new mandatory dependencies.
 
 ## Public cohort acquisition — inventory stage
 
@@ -304,4 +304,39 @@ The byte limit is an example, not automatic approval. Downloads use UUID filenam
 
 ### Technical pilot in GitHub Actions
 
-Run **Public cohort pilot** with download unchecked to retrieve a fresh inventory and produce a selection report. It proposes the first deterministic pair of STAR - Counts expression and masked mutation files with matching single sample identifiers. Inspect the report before enabling download. With download checked, the workflow refreshes the inventory and authorizes one automatically selected pair up to 20 MB; exact UUID approval remains available through the local downloader. The pair is for technical format and integrity testing only, not proof of aliquot equivalence or mutation status. No biological labels or performance metrics are produced. Live pilot validation pending.
+Run **[Public cohort pilot](https://github.com/noisyloop/OpenBiology/actions/workflows/cohort-pilot.yml)** with download unchecked to retrieve a fresh inventory and produce a tumor-sample linkage report (`selection/linkage.csv`, `selection/linkage-summary.json`, also shown in the job summary). With download checked, it downloads one linked Primary Tumor pair up to 20 MB and runs `inspect_payload.py`. The pair is for technical format and integrity testing only. No biological labels or performance metrics are produced.
+
+**Diagnosis of failed runs [47179092038](https://github.com/noisyloop/OpenBiology/actions/runs/47179092038) and [47179432440](https://github.com/noisyloop/OpenBiology/actions/runs/47179432440)** (both on main `55b4063`, before PR #18; PR #18 was never run). Both failed in `plan_cohort.py` with "No unambiguous pilot pair". The artifacts could not be retrieved from the development container, so the same inventory query was reproduced against the live GDC API (Data Release 46.0, 2026-08-10; same file counts and byte totals as the failed runs). Every one of the 180 masked somatic mutation files lists two samples: the tumor and its matched normal (148 Blood Derived Normal, 31 Solid Tissue Normal, 1 Metastatic tumor with blood normal). The planner required exactly one sample per file, so it discarded all mutation files. PR #18 resolved this by dropping biological matching; this change keeps matching instead.
+
+**Tumor-sample linkage.** The inventory now also records GDC `sample_type`, `tissue_type`, case UUID and associated aliquots, plus the GDC data release. `plan_cohort.py` links STAR - Counts files and MAFs by the GDC tumor sample (for example `TCGA-2J-AAB1-01A`), using explicit metadata rather than barcode parsing. Results against Data Release 46.0:
+
+| Linkage status | Tumor samples |
+| --- | --- |
+| matched (one expression + one mutation file) | 173 (172 Primary Tumor, 1 Metastatic) |
+| expression only | 6 |
+| mutation only | 7 |
+| ambiguous (multiple files per sample) | 0 |
+
+Four Solid Tissue Normal expression files are excluded. One case (TCGA-HZ-A9TJ) has both a primary (01A) and a metastatic (06A) tumor sample, each linked separately; the donor-level split must keep them together. Linked RNA (`-R-`) and DNA (`-D-`) aliquots are different analytes of the same tumor sample, never the same aliquot. These are metadata counts, not an analysis cohort: histology review, mutation-label review and pretraining-overlap review are still pending.
+
+**Local pilot validation (2026-12-03, development container, not GitHub Actions).** The deterministic pilot pair for TCGA-2J-AAB1-01A (expression `b64533e3-8dbd-4e50-8abe-a5cc52266897`, 4,237,068 bytes; MAF `df2ffc90-5551-449a-97ba-d4653a5fb0b1`, 25,544 bytes) downloaded with matching GDC size and MD5. SHA-256 values were `f422628a…843e` and `94b1a553…3aa2`. Observed formats:
+- Expression: GDC STAR augmented gene counts (`# gene-model: GENCODE v36`), 4 `N_*` summary rows, 60,660 gene rows including 44 `_PAR_Y` copies (all zero TPM), and linear `tpm_unstranded` summing to 1e6. The file itself contains no sample identifier, so linkage relies on GDC metadata.
+- Mutation: GDC MAF `gdc-1.0.0`, `gdc-2.0.0-aliquot-merged-masked`, 140 columns, 68 records. The header tumor/normal aliquot UUIDs and all record barcodes agree with GDC metadata.
+- Alignment with NASA's pinned vocabulary: 15,158 of 15,165 canonical genes matched. Seven genes (CAST, FAM174C, H2AC19, HOMEZ, PAXX, PRRC2B, SOD2) are expressed in the file but carry GENCODE v36 Ensembl IDs that differ from those in NASA's mapping table, so they are zero-filled and listed in the audit. Whether to add a symbol fallback is a protocol decision for human review and has not been applied.
+
+```bash
+python scripts/acquire_cohort.py --download --output reports/inventory
+python scripts/plan_cohort.py --inventory reports/inventory --output reports/selection
+python scripts/download_cohort.py --inventory reports/inventory --approved reports/selection/pilot.json --max-bytes 20000000 --output reports/pilot --download
+python scripts/inspect_payload.py --inventory reports/inventory --downloads reports/pilot --output reports/pilot-format.json --tpm-tsv reports/pilot-tpm.tsv
+```
+
+`inspect_payload.py` re-checks SHA-256 against the download ledger, validates both formats, cross-checks MAF aliquots against GDC metadata and optionally writes a linear TPM TSV (PAR_Y excluded) in the `prepare_cohort.py` input format. It reports MAF records as file content only: no mutation label is assigned, and the absence of a record is not wild type.
+
+**Next human actions.**
+1. Rerun the Public cohort pilot with download unchecked, then checked, and compare the job summary with the table above.
+2. Decide on PR #18, which this change supersedes.
+3. Review the linkage and approve, or decline, a scaled download of the 172 linked Primary Tumor pairs (about 730 MB expression, under 8 MB MAF).
+4. Then curate KRAS labels with coverage and histology review before any benchmark.
+
+Not yet done: `prepare_cohort.py` end to end with the real bundle (GitHub release asset downloads are blocked in the development container), KRAS label curation, histology review and the biological benchmark.
