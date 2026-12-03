@@ -4,13 +4,13 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
 
-**Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. Research backend and dashboard remain planned.
+**Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. GitHub-only inference passed. Initial local backend and dashboard implemented; application tests pending.
 
 ## Download the model
 
 [Download original NASA BridgeRNA core weights (168.88 MB compressed)](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz) · [SHA-256 checksum](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz.sha256) · [Release notes](https://github.com/noisyloop/OpenBiology/releases/tag/bridgerna-r7hnr92k-core-v1)
 
-Checkpoint r7hnr92k, 45,593,601 parameters, Apache-2.0. The prerelease includes unchanged core files and original attribution. Optional annotation and Hallmark resources are excluded. The included original manifest describes the full upstream bundle; the current full-bundle verifier cannot validate this subset. Dedicated GitHub archive acquisition and subset verification are implemented; GitHub-only inference validation is pending.
+Checkpoint r7hnr92k, 45,593,601 parameters, Apache-2.0. The prerelease includes unchanged core files and original attribution. Optional annotation and Hallmark resources are excluded. The included original manifest describes the full upstream bundle; the current full-bundle verifier cannot validate this subset. Dedicated GitHub archive acquisition and subset verification are implemented; [GitHub-only inference passed](https://github.com/noisyloop/OpenBiology/actions/runs/47171515339).
 
 ### Reproduce the successful full-bundle smoke test
 
@@ -23,7 +23,7 @@ python scripts/download_model.py --destination models/bridgerna --download
 python scripts/smoke_inference.py --bundle models/bridgerna
 ```
 
-### GitHub-only model installation (validation pending)
+### GitHub-only model installation (verified)
 
 ```bash
 python scripts/download_model.py --source github --destination models/bridgerna-core --download
@@ -32,6 +32,17 @@ python scripts/smoke_inference.py --core --bundle models/bridgerna-core
 ```
 
 Use a new destination. The installer accepts only expected regular archive files and checks each against the pinned upstream manifest. No Hugging Face account or download is required for this path. Run **BridgeRNA GitHub-only inference** in Actions to validate.
+
+## Run the local application (prototype)
+
+Install the GitHub core model and NASA package using the instructions above, then:
+
+```bash
+python -m pip install -r requirements-app.txt
+python -m uvicorn local_app:app --app-dir scripts --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. The dashboard accepts a JSON array of 15,165 finite nonnegative log1p(TPM) values in NASA canonical order and returns a 512-dimensional embedding. The CPU model loads on demand and stays resident in the single server process. No account required. This prototype does not yet align genes, query scientific databases or validate biological predictions. Keep the server bound to localhost.
 
 ## Using NASA's BridgeRNA code
 
