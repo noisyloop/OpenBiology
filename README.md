@@ -283,3 +283,13 @@ python scripts/acquire_cohort.py --download --output reports/paad-inventory
 ```
 
 Queries the [NCI GDC files API](https://api.gdc.cancer.gov/files) for open TCGA-PAAD expression and masked somatic mutation files. Saves original JSON responses, source URLs, SHA-256 hashes, file counts and total advertised bytes. This stage downloads metadata only, not expression matrices or mutation payloads. Review workflow versions, sample/aliquot mappings, file sizes and access before downloading payloads. No mutation labels are inferred. cBioPortal's GDC expression transformation maps Ensembl to Entrez and drops unmapped genes ([upstream documentation](https://github.com/cBioPortal/datahub/blob/master/crdc/gdc/read_tcga_gdc/README.md)); direct GDC expression is preferred for preserving canonical Ensembl identifiers. Live inventory validation pending. [PR #15 automated tests passed](https://github.com/noisyloop/OpenBiology/actions/runs/47177022224).
+
+## Verified cohort payload download
+
+[Inventory run 47177899621 passed](https://github.com/noisyloop/OpenBiology/actions/runs/47177899621): 183 expression files (775,631,754 bytes), 180 mutation files (7,814,555 bytes). These are file counts, not unique patients. Download and extract the inventory artifact. Review its JSON records and create approved.json containing only approved file UUIDs. Run locally:
+
+```bash
+python scripts/download_cohort.py --inventory reports/paad-inventory --approved approved.json --max-bytes 800000000 --output data/paad-raw --download
+```
+
+The byte limit is an example, not automatic approval. Downloads use UUID filenames, verify advertised size and MD5, and record SHA-256 in an incremental JSONL ledger. No mutation labels are assigned. Actual payload retrieval and sample/aliquot curation remain pending. No new dependencies.
