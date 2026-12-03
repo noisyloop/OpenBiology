@@ -39,3 +39,7 @@ Workflow: https://github.com/noisyloop/OpenBiology/actions/workflows/cohort-pilo
 README visual work is separate from scientific validation. Check current merge status of PR #20. Do not claim that the SVG or GIF renders unless verified.
 
 After the first reproducible biological benchmark, expand to additional disease/gene benchmarks and AI-assisted hypothesis generation. Keep the architecture lightweight and the development process transparent.
+
+
+## Cross-disease research
+For disease research, dataset selection, benchmark design and hypothesis generation, read [docs/DISEASE_RESEARCH.md](docs/DISEASE_RESEARCH.md). Follow its modality-specific safeguards, proposal template, evidence standards and human review gates. The portfolio is extensible and proposed cases are not validated results.
