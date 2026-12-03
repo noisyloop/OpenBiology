@@ -1,0 +1,27 @@
+name: Publish BridgeRNA core model
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install huggingface_hub==0.36.0
+      - run: python scripts/download_model.py --destination "${RUNNER_TEMP}/bridgerna" --download
+      - name: Package unchanged core files and attribution
+        run: |
+          cd "${RUNNER_TEMP}/bridgerna"
+          tar -czf "${RUNNER_TEMP}/bridgerna-r7hnr92k-core.tar.gz" model.pt config.json canonical_genes.csv preprocessing.json LICENSE NOTICE AUTHORS.md README.md manifest.json
+          cd "${RUNNER_TEMP}"
+          sha256sum bridgerna-r7hnr92k-core.tar.gz > bridgerna-r7hnr92k-core.tar.gz.sha256
+      - name: Create versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create bridgerna-r7hnr92k-core-v1 "${RUNNER_TEMP}/bridgerna-r7hnr92k-core.tar.gz" "${RUNNER_TEMP}/bridgerna-r7hnr92k-core.tar.gz.sha256" --target "$GITHUB_SHA" --title "NASA BridgeRNA r7hnr92k core weights" --notes "Unchanged NASA core model files from nasa-compbio/NASA-BridgeRNA-Foundation-Model revision 0e5349c4fa6dd32ec3eead159a4f7c7a62cb7be1. Apache-2.0; original attribution included. Optional annotation and Hallmark assets excluded. Original manifest describes the full upstream bundle, not this subset." --prerelease

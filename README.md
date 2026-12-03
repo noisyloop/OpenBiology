@@ -4,7 +4,7 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
 
-**Status:** planning; no application code yet. Plan draft v3, 2026-12-03 (weights released; aligned with NASA's cancer benchmarks). A research platform, not a clinical tool.
+**Status:** Model acquisition passed in GitHub Actions run #2; integrity verifier and native inference workflow merged. Inference not yet verified. GitHub model release workflow pending publication. Backend and dashboard planned.
 
 ## Using NASA's BridgeRNA code
 
@@ -166,3 +166,14 @@ Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explo
 1. Where development runs: cloud container (needs allowlist for `huggingface.co` + its file CDN and the 15 API hosts) or local machine. The checkpoint is ~180 MB (45.6M float32 params).
 2. Which two TCGA cancers to start with (default proposal: LUAD and BRCA, both in NASA's survival config), and which non-cancer disease second (SLE fits, since NASA's benchmark used it).
 3. Whether to include the ARCHS4 embedding set in M4 (check size and license first) or defer it.
+
+
+## Implementation progress and account-free architecture
+
+No mandatory API keys, accounts, subscriptions or paid AI services. FastAPI is a local Python web framework, not a remote service. Public scientific connectors use anonymous access where supported, with rate limits and SQLite caching. Keep the model resident in memory when practical; GPU acceleration is optional. Offline model inference is a goal; uncached scientific queries require internet access.
+
+- Acquisition: [successful run](https://github.com/noisyloop/OpenBiology/actions/runs/47166849989).
+- Integrity: PR #5 merged; full verification rerun pending confirmation.
+- Native inference: PR #6 merged; run BridgeRNA native inference in Actions.
+- Hosting: PR #7 adds manual Publish BridgeRNA core model workflow; release not yet published. Core archive omits optional resources and needs subset verification support.
+- Next: local backend, public connectors, disease evidence, dashboard, expression analysis, drug-target hypotheses and validation.
