@@ -42,7 +42,7 @@ python -m pip install -r requirements-app.txt
 python -m uvicorn local_app:app --app-dir scripts --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. The dashboard accepts a JSON array of 15,165 finite nonnegative log1p(TPM) values in NASA canonical order and returns a 512-dimensional embedding. The CPU model loads on demand and stays resident in the single server process. No account required. This prototype does not yet align genes, query scientific databases or validate biological predictions. Keep the server bound to localhost.
+Open http://127.0.0.1:8000. The dashboard accepts a JSON array of 15,165 finite nonnegative log1p(TPM) values in NASA canonical order and returns a 512-dimensional embedding. The CPU model loads on demand and stays resident in the single server process. No account required. The prototype also accepts single-sample human CSV files with header `gene,value`, gene symbols or Ensembl IDs, and TPM or log1p(TPM) values. NASA preprocessing aligns genes and reports mapping losses before inference. CSV integration is awaiting validation; raw counts, mouse inputs, scientific database queries and biological validation remain pending. Keep the server bound to localhost.
 
 ## Using NASA's BridgeRNA code
 
@@ -215,3 +215,8 @@ No mandatory API keys, accounts, subscriptions or paid AI services. FastAPI is a
 - Native inference: PR #6 merged; [CPU smoke test passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169666084), producing a finite 1 × 512 embedding from 15,165 synthetic inputs. This is technical validation, not biological accuracy validation.
 - Hosting: PR #7 merged; [publishing passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169686961). Core archive omits optional resources; subset verification implemented, execution pending.
 - Next: local backend, public connectors, disease evidence, dashboard, expression analysis, drug-target hypotheses and validation.
+
+
+### Lightweight implementation policy
+
+Plain HTML/JavaScript, local Python and SQLite; no frontend build chain, mandatory cloud services or accounts. CSV import uses NASA's existing preprocessing rather than duplicating biological mapping logic.
