@@ -1,0 +1,18 @@
+name: BridgeRNA native inference
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install huggingface_hub==0.36.0 "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc15a263bcd1b4eed066ee67c4#subdirectory=BridgeRNA"
+      - run: python scripts/download_model.py --destination "${RUNNER_TEMP}/bridgerna" --download
+      - run: python scripts/smoke_inference.py --bundle "${RUNNER_TEMP}/bridgerna"
