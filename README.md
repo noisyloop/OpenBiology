@@ -4,7 +4,24 @@ An open-source, local-first research platform for exploring diseases, genes, dru
 
 > **Research use only.** This is not a clinical diagnostic or treatment tool. It produces research hypotheses, not medical advice.
 
-**Status:** Model acquisition passed in GitHub Actions run #2; integrity verifier and native inference workflow merged. Inference not yet verified. GitHub model release workflow pending publication. Backend and dashboard planned.
+**Status (2026-12-03):** NASA BridgeRNA acquisition, full-bundle integrity verification, native CPU inference and GitHub model publishing all passed. Original pretrained core weights are available in GitHub Releases. Research backend and dashboard remain planned.
+
+## Download the model
+
+[Download original NASA BridgeRNA core weights (168.88 MB compressed)](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz) · [SHA-256 checksum](https://github.com/noisyloop/OpenBiology/releases/download/bridgerna-r7hnr92k-core-v1/bridgerna-r7hnr92k-core.tar.gz.sha256) · [Release notes](https://github.com/noisyloop/OpenBiology/releases/tag/bridgerna-r7hnr92k-core-v1)
+
+Checkpoint r7hnr92k, 45,593,601 parameters, Apache-2.0. The prerelease includes unchanged core files and original attribution. Optional annotation and Hallmark resources are excluded. The included original manifest describes the full upstream bundle; the current full-bundle verifier cannot validate this subset. Dedicated GitHub archive acquisition and subset verification are next.
+
+### Reproduce the successful full-bundle smoke test
+
+From the repository root with Python 3.11:
+
+```bash
+python -m pip install huggingface_hub==0.36.0
+python -m pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc15a263bcd1b4eed066ee67c4#subdirectory=BridgeRNA"
+python scripts/download_model.py --destination models/bridgerna --download
+python scripts/smoke_inference.py --bundle models/bridgerna
+```
 
 ## Using NASA's BridgeRNA code
 
@@ -15,7 +32,7 @@ pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc
 ```
 
 - Pinning a commit means NASA's updates never change our results silently; we upgrade on purpose.
-- The model weights aren't in that GitHub repository. They come from Hugging Face (`nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c…`), downloaded only when the user asks, and hash-checked before use.
+- The original model weights are now hosted in [OpenBiology GitHub Releases](https://github.com/noisyloop/OpenBiology/releases/tag/bridgerna-r7hnr92k-core-v1). The upstream full bundle remains on Hugging Face (`nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c…`). Downloads are explicit and integrity checked.
 - NASA's code covers the model only. Everything else here (database connectors, disease search, repurposing workflows, dashboard) is this project's own work.
 
 ## 1. Verified facts (checked 2026-12-03)
@@ -23,7 +40,7 @@ pip install "nasa-bridgerna @ git+https://github.com/nasa/AI4LS@3158f09ff0a47bbc
 | Item | Finding | Consequence |
 | --- | --- | --- |
 | BridgeRNA source | Public on `nasa/AI4LS` `main` (identical BridgeRNA code to branch `bridgerna-release`), package `nasa-bridgerna` 0.1.0.dev0, Apache-2.0 | Pin a git commit |
-| Pretrained weights | **Released** on HF `nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c4fa6dd32ec3eead159a4f7c7a62cb7be1`, checkpoint `r7hnr92k`. Files: `model.pt` (state dict only), `config.json`, `canonical_genes.csv`, `preprocessing.json`, ortholog/exon-length tables, optional `frozen_gtex_hallmark_probe.npz`, `manifest.json` (hashes). Apache-2.0 (per model card; not yet fetched from the dev container, which blocks huggingface.co) | Model download + verification move into M0 |
+| Pretrained weights | **Released** on HF `nasa-compbio/NASA-BridgeRNA-Foundation-Model`, revision `0e5349c4fa6dd32ec3eead159a4f7c7a62cb7be1`, checkpoint `r7hnr92k`. Files: `model.pt` (state dict only), `config.json`, `canonical_genes.csv`, `preprocessing.json`, ortholog/exon-length tables, optional `frozen_gtex_hallmark_probe.npz`, `manifest.json` (hashes). Apache-2.0 (per model card; successfully acquired and verified in GitHub Actions) | Model download + verification move into M0 |
 | ARCHS4 embeddings | NASA also published BridgeRNA sample embeddings of the ARCHS4 reference collection on HF | Enables "find similar public samples" without re-embedding a corpus; verify license and size before download |
 | Integrity gap | NASA's `from_pretrained` downloads only 4 files and does not check `manifest.json` hashes | Our provider downloads at the pinned revision, verifies every file against `manifest.json` and a hash pinned in our config, then loads from the local folder |
 | Loader | `from_pretrained()` accepts an HF repo ID **or** a local folder with `model.pt`, `config.json`, `canonical_genes.csv`, `preprocessing.json`; strict gene-order and config checks; `weights_only=True` | We code against this interface now; the real bundle is a drop-in later |
@@ -173,7 +190,7 @@ Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explo
 No mandatory API keys, accounts, subscriptions or paid AI services. FastAPI is a local Python web framework, not a remote service. Public scientific connectors use anonymous access where supported, with rate limits and SQLite caching. Keep the model resident in memory when practical; GPU acceleration is optional. Offline model inference is a goal; uncached scientific queries require internet access.
 
 - Acquisition: [successful run](https://github.com/noisyloop/OpenBiology/actions/runs/47166849989).
-- Integrity: PR #5 merged; full verification rerun pending confirmation.
-- Native inference: PR #6 merged; run BridgeRNA native inference in Actions.
-- Hosting: PR #7 adds manual Publish BridgeRNA core model workflow; release not yet published. Core archive omits optional resources and needs subset verification support.
+- Integrity: PR #5 merged; [full verification passed](https://github.com/noisyloop/OpenBiology/actions/runs/47167367304).
+- Native inference: PR #6 merged; [CPU smoke test passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169666084), producing a finite 1 × 512 embedding from 15,165 synthetic inputs. This is technical validation, not biological accuracy validation.
+- Hosting: PR #7 merged; [publishing passed](https://github.com/noisyloop/OpenBiology/actions/runs/47169686961). Core archive omits optional resources and needs subset verification support.
 - Next: local backend, public connectors, disease evidence, dashboard, expression analysis, drug-target hypotheses and validation.
