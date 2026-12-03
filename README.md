@@ -220,3 +220,14 @@ No mandatory API keys, accounts, subscriptions or paid AI services. FastAPI is a
 ### Lightweight implementation policy
 
 Plain HTML/JavaScript, local Python and SQLite; no frontend build chain, mandatory cloud services or accounts. CSV import uses NASA's existing preprocessing rather than duplicating biological mapping logic.
+
+
+## Scientific discovery benchmarks (initial implementation)
+
+Four anonymous public connectors: Ensembl human gene lookup, UniProt reviewed human protein search, Europe PMC literature search, and Open Targets disease-associated targets. Responses are cached in SQLite for 24 hours with request and retrieval provenance. The initial PDAC/KRAS benchmark checks retrieval, not causation or model accuracy.
+
+```bash
+python scripts/benchmarks.py --output reports/discovery.json
+```
+
+Or run **Scientific discovery benchmarks** in GitHub Actions and download the discovery-evidence artifact. Cases are defined in benchmarks/cases.json. The disease target expectation is evaluated after retrieval, while gene and literature queries are explicitly targeted. Failed checks remain in the report. Human review is required and initially marked pending. Live endpoint compatibility and the initial disease identifier are awaiting validation. No dashboard integration or BridgeRNA expression benchmark yet.
