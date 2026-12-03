@@ -1,6 +1,6 @@
 # OpenBio Discovery: Implementation Plan
 
-Status: draft v2, 2026-12-03 (updated: weights released). A research platform, not a clinical tool.
+Status: draft v3, 2026-12-03 (weights released; aligned with NASA's cancer benchmarks). A research platform, not a clinical tool.
 
 ## 1. Verified facts (checked 2026-12-03)
 
@@ -13,10 +13,30 @@ Status: draft v2, 2026-12-03 (updated: weights released). A research platform, n
 | Loader | `from_pretrained()` accepts an HF repo ID **or** a local folder with `model.pt`, `config.json`, `canonical_genes.csv`, `preprocessing.json`; strict gene-order and config checks; `weights_only=True` | We code against this interface now; the real bundle is a drop-in later |
 | Preprocessing | `prepare_expression()` (counts/TPM/log1p-TPM, human/mouse, Ensembl or symbols) and the 15,165-gene vocabulary ship in the package, no weights needed | Dataset compatibility audits work today |
 | Model I/O | Input: 15,165 genes, natural log1p(TPM), mask token -10. Output: imputed expression and 512-d sample embeddings; optional Hallmark head (50 predicted pathway scores) | These are the only model capabilities we expose |
+| HF repo state | 187 MB, 17 files incl. `model.pt` (182 MB), `hallmark_head.json`, `NOTICE`, `ANNOTATION_RESOURCES.md`. Latest commit `5465cc7` (model-card rename) is newer than the card's pinned `0e5349c…` | Pin `0e5349c…`; confirm `model.pt` hash is identical at both revisions |
 | Disease predictions | Not provided. Requires training a head (`train_prediction_head.py`) with study-disjoint splits | Treated as a later, opt-in research workflow |
 | Public APIs (15) | All are real, anonymous-access services. Not yet reachable from the cloud dev container (network allowlist) | Verify from a local machine or after an allowlist change |
 
-## 2. Guiding decisions
+## 2. What NASA's own benchmarks tell us
+
+Read from `BridgeRNA/benchmarks/` (saved reports, 2026-12-03):
+
+| Benchmark | Data | Result that matters for us |
+| --- | --- | --- |
+| Tissue/cancer classification | TCGA, 9,942 patients, 33 cancer types; GTEx v8 | BridgeRNA macro-F1 0.910 on TCGA, **below** PCA (0.938) and raw expression (0.942) in every fold |
+| Cancer survival | TCGA, 32 cancers, linear/MLP Cox heads | Supports frozen embeddings + small heads; pretraining exposure limits generalisation claims |
+| Drug response | Cell-line expression + IC50, held-out cell lines | Template for a drug-sensitivity workflow |
+| Drug discovery | MS, Crohn's, SLE; space conditions (muscle atrophy, bone loss, radiation) with OSDR validation | Integrated-Gradients gene modules vs. differential expression, mapped to ChEMBL 37 targets. Bridge-only genes recurred across studies more often (43.5% vs 11.7%); DE did better on MS and Crohn's. No drug validated |
+| Hallmark retrieval | ARCHS4 embeddings, TCGA profiles | Retrieval of related public samples via predicted Hallmark profiles |
+
+Consequences:
+- **Cancer is the first disease area**, because it is where the model is most tested and where open data is easiest to get: GDC serves TCGA STAR counts (with TPM) anonymously.
+- **Baselines are always shown next to BridgeRNA results** (PCA and raw log1p-TPM, and DE for gene prioritisation). NASA's results show simpler methods can do better.
+- **The repurposing workflow follows NASA's drug-discovery protocol:** Bridge vs DE gene modules, with module sizes, permutation tests and BH correction. Then ChEMBL target mapping, with hub-gene sensitivity reported.
+- **ARCHS4 pretraining exposure is a recorded variable.** TCGA/GTEx/GEO samples may have been seen during pretraining, so results on them show reproducibility, not unseen generalisation.
+- **DisGeNET (used by NASA) now requires registration**, so it is excluded. We use Open Targets associations instead and say so.
+
+## 3. Guiding decisions
 
 1. **Pinned, verified model.** A `ModelProvider` wraps BridgeRNA. States: `not_downloaded` (default; download is an explicit user action showing the size), `verified` (pinned HF revision, all hashes match `manifest.json` and our pinned values), `local_bundle` (user folder, hashes recorded). The UI shows state, revision and hash at all times. Unit tests use a tiny **randomly initialised test model**, clearly named and unreachable from the UI; real-weight tests run behind `pytest -m model`.
 2. **Data layer first.** Most of the platform's value (search, targets, drugs, trials, literature) does not need the model. Build that first.
@@ -25,7 +45,7 @@ Status: draft v2, 2026-12-03 (updated: weights released). A research platform, n
 5. **No LLM in v1.** It avoids prompt-injection risk entirely; retrieved text is displayed, never executed or interpreted as instructions.
 6. **Scope discipline.** Ship a narrow, correct vertical slice before adding breadth.
 
-## 3. Architecture
+## 4. Architecture
 
 ```
 frontend/  React + TypeScript (Vite)  ──HTTP (localhost only)──┐
@@ -47,7 +67,7 @@ Storage: SQLite for cache and project data. Revisit DuckDB only if expression ma
 
 Visual libraries: Plotly (heatmaps, plots), Cytoscape.js (disease-gene-drug graphs), Mol* (AlphaFold/PDB structures).
 
-## 4. Milestones
+## 5. Milestones
 
 Each milestone ends with working, tested code. Times assume part-time work.
 
@@ -78,20 +98,21 @@ Per source: documented endpoints, license/attribution note in `docs/SOURCES.md`,
 - Universal search: disease name -> EFO/MONDO; gene symbol/Ensembl ID; Reactome pathway.
 - Disease profile: associated genes (with Open Targets score and datatype breakdown), proteins, pathways, approved and investigational drugs, trials, literature.
 - Cross-database joins via standard IDs only; unmapped items listed, not guessed.
-- **Exit:** JSON profile for e.g. "amyotrophic lateral sclerosis", with every item tagged with source + evidence type; CSV/JSON export.
+- **Exit:** JSON profiles for two TCGA cancers first (e.g. lung adenocarcinoma, breast carcinoma), then one non-cancer disease to prove the engine is disease-agnostic; every item tagged with source + evidence type; CSV/JSON export.
 
 ### M3: Dashboard v1 (frontend)
 Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explorer, literature explorer, network graph, export buttons. Provenance and limitations shown inline on every card. Model panel shows revision, hash and device (CPU/CUDA).
 - **Exit:** usable app on `localhost`; Playwright smoke tests.
 
 ### M4: Expression datasets and model integration
-- Import paths: OSDR processed counts, GEO supplementary matrices (TPM/counts where available), user-supplied CSV. Every import produces an audit (genes matched out of 15,165, zero-filled count, ortholog losses, input type).
+- Import paths: **GDC/TCGA open-access STAR gene counts** (first), OSDR processed counts, GEO supplementary matrices (TPM/counts where available), user-supplied CSV. Every import produces an audit (genes matched out of 15,165, zero-filled count, ortholog losses, input type).
 - Heatmaps and differential-expression basics (with FDR) work **without** the model.
 - Model outputs: embeddings, masked imputation, Hallmark scores (labelled "predicted GTEx-standardised rank means", not pathway activity), and nearest-neighbour retrieval against the ARCHS4 embedding set. Revision and hashes recorded in every result.
 - Show human/mouse calibration caveat and the gene-coverage audit next to every model output.
-- **Exit:** an OSDR mouse study and a GEO human study each go from import to embeddings, imputation and similar-sample retrieval, with provenance; `pytest -m model` passes NASA's parity checks.
+- **Exit:** one TCGA project (e.g. TCGA-LUAD) and one OSDR mouse study each go from import to embeddings, imputation and similar-sample retrieval, with provenance; `pytest -m model` passes NASA's parity checks.
 
 ### M5: Drug repurposing workspace
+- Gene prioritisation as in NASA's drug-discovery benchmark: Bridge Integrated-Gradients module vs matched DE module on identical samples, multiple module sizes, permutation nulls, BH-FDR; report Bridge-only / shared / DE-only partitions.
 - A hypothesis object: drug, disease, mechanism claim. Gathers: targets and activities (ChEMBL), target-disease association (Open Targets), pathway overlap (Reactome), current indications, trials, safety (openFDA), supporting and **contradicting** literature.
 - Evidence is presented as a checklist with types; no composite "efficacy score". Output is a hypothesis report with explicit limitations.
 - Expression-signature reversal (LINCS/CMap) deferred; see section 5.
@@ -100,17 +121,18 @@ Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explo
 ### M6: Validation and reproducibility
 - Experiment configs (YAML) + run manifests (inputs, source versions, code commit, model hash, seed).
 - Study-disjoint splits, baselines (PCA + logistic regression on log1p-TPM vs. BridgeRNA embeddings), permutation tests, Benjamini-Hochberg FDR, bootstrap CIs.
-- One public benchmark reproduced end-to-end, chosen from NASA's benchmark suite.
+- Reproduce NASA's **TCGA pan-cancer classification** end-to-end from GDC open data (Bridge vs PCA vs raw, identical folds, macro-F1). Success = matching their published numbers within fold variance, including the result that the baselines win.
+- Second: a TCGA survival task (one cancer, out-of-fold C-index with bootstrap CI vs a PCA baseline).
 - Docs: README, architecture, API (FastAPI OpenAPI), SECURITY.md, model limitations, attribution/NOTICE.
 
-## 5. Deferred / explicitly out of v1
+## 6. Deferred / explicitly out of v1
 
 - **Drug-perturbation signatures (LINCS L1000 / CMap):** large downloads and partially registration-gated. Revisit after M5 with a user decision.
 - **Disease classifiers on embeddings:** possible via `train_prediction_head.py`, but only as a user-run experiment with study-disjoint validation, never a built-in "prediction".
 - **LLM summarisation:** not in v1.
 - **Docker:** optional compose file after M3.
 
-## 6. Security checklist (applies from M0)
+## 7. Security checklist (applies from M0)
 
 - Bind to 127.0.0.1 only; CORS limited to the local frontend origin.
 - Host allowlist in `config/allowlist.yaml`; all other egress refused in code.
@@ -121,8 +143,8 @@ Search, disease profile, gene/protein page (Mol* viewer), drug page, trial explo
 - No shell execution or dynamic code from user input or retrieved data.
 - Large downloads (datasets, weights) require an explicit user action and show size first.
 
-## 7. Open decisions
+## 8. Open decisions
 
 1. Where development runs: cloud container (needs allowlist for `huggingface.co` + its file CDN and the 15 API hosts) or local machine. The checkpoint is ~180 MB (45.6M float32 params).
-2. First showcase disease for M2 (ALS, type 2 diabetes, lupus, or a cancer).
+2. Which two TCGA cancers to start with (default proposal: LUAD and BRCA, both in NASA's survival config), and which non-cancer disease second (SLE fits, since NASA's benchmark used it).
 3. Whether to include the ARCHS4 embedding set in M4 (check size and license first) or defer it.
