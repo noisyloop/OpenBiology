@@ -5,6 +5,8 @@
 > **Research use only.** OpenBiology is not a medical tool. It produces research ideas to be checked, not diagnoses or treatment advice.
 
 📘 **New to biology?** Start with the [plain-language guide and learning resources](docs/NEW_RESEARCHERS.md).
+🔬 **Researching a disease?** See the [cross-disease research playbook](docs/DISEASE_RESEARCH.md) — psychiatric, blood, metabolic, rare and other conditions, datasets and benchmark protocols.
+
 🔧 **Developer?** See the [technical reference](docs/TECHNICAL.md) and [contributor rules](AGENTS.md).
 
 ## Built on NASA's open research
